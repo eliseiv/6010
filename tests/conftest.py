@@ -17,6 +17,7 @@ from collections.abc import AsyncGenerator
 
 import pytest
 import pytest_asyncio
+from cryptography.fernet import Fernet
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
@@ -26,6 +27,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 TEST_API_KEY = "test-api-key-32-bytes-aaaaaaaaaaaa"
+TEST_ADMIN_SECRET = "test-admin-secret-32-bytes-bbbbbbb"
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+asyncpg://test:test@127.0.0.1:55432/test",
@@ -34,6 +36,8 @@ TEST_DATABASE_URL = os.environ.get(
 # Required settings must exist before app.core.config is imported by app modules.
 os.environ.setdefault("API_KEY", TEST_API_KEY)
 os.environ.setdefault("OPENAI_API_KEY", "sk-test-key")
+os.environ.setdefault("ADMIN_API_SECRET", TEST_ADMIN_SECRET)
+os.environ.setdefault("CREDENTIALS_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
 os.environ.setdefault("DATABASE_URL", TEST_DATABASE_URL)
 # Keep token budget modest so summary-first/413 tests are fast and deterministic.
 os.environ.setdefault("CONTEXT_TOKEN_BUDGET", "100000")
@@ -42,7 +46,7 @@ os.environ.setdefault("CONTEXT_TOKEN_BUDGET", "100000")
 import app.models  # noqa: E402,F401
 from app.core.config import get_settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
-from app.db.session import get_db_session  # noqa: E402
+from app.db.session import get_db_session, get_session_factory  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -73,7 +77,10 @@ async def engine() -> AsyncGenerator:
             _SCHEMA_READY["done"] = True
         # Per-test isolation: start from empty tables.
         await conn.execute(
-            text("TRUNCATE chat_messages, summaries, transcriptions RESTART IDENTITY CASCADE")
+            text(
+                "TRUNCATE chat_messages, summaries, transcriptions, provider_usage, "
+                "runtime_settings, crm_credentials RESTART IDENTITY CASCADE"
+            )
         )
     yield eng
     await eng.dispose()
@@ -112,6 +119,7 @@ def app(session_factory):
                 raise
 
     application.dependency_overrides[get_db_session] = _override_session
+    application.dependency_overrides[get_session_factory] = lambda: session_factory
     return application
 
 
@@ -126,6 +134,11 @@ async def client(app) -> AsyncGenerator[AsyncClient, None]:
 @pytest.fixture
 def auth_headers() -> dict[str, str]:
     return {"X-API-Key": TEST_API_KEY}
+
+
+@pytest.fixture
+def admin_headers() -> dict[str, str]:
+    return {"X-Admin-Key": TEST_ADMIN_SECRET, "X-Admin-Actor": "crm:test"}
 
 
 @pytest.fixture(autouse=True)
