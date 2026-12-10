@@ -32,6 +32,13 @@ class Settings(BaseSettings):
         description="Async PostgreSQL DSN, e.g. postgresql+asyncpg://app:app@db:5432/app.",
     )
 
+    # --- CRM Admin API (/v1/admin). Empty secret = surface closed (401). ---
+    ADMIN_API_SECRET: str = Field(default="", description="Secret for X-Admin-Key.")
+    CREDENTIALS_ENCRYPTION_KEY: str = Field(
+        default="",
+        description="Fernet key(s), comma-separated, for CRM-written credentials.",
+    )
+
     # --- OpenAI tunables (ADR-002) ---
     OPENAI_MODEL: str = Field(default="gpt-4o-mini", description="OpenAI model name.")
     OPENAI_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0, description="OpenAI request timeout.")

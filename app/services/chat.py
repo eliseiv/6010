@@ -33,6 +33,7 @@ from app.schemas.chat import ChatMessageRequest, ChatMessageResponse
 from app.services.blocks import extract_structured_blocks
 from app.services.context import ContextInputs, HistoryMessage, build_context
 from app.services.llm import LLMClient
+from app.services.provider_costs import UsageRecorder
 
 logger = get_logger(__name__)
 
@@ -50,6 +51,7 @@ class ChatService:
         model: str,
         token_budget: int,
         history_limit: int,
+        usage: UsageRecorder | None = None,
     ) -> None:
         self._session = session
         self._transcriptions = transcription_repo
@@ -58,6 +60,7 @@ class ChatService:
         self._model = model
         self._token_budget = token_budget
         self._history_limit = history_limit
+        self._usage = usage
 
     async def handle(self, payload: ChatMessageRequest) -> ChatMessageResponse:
         """Process a chat message and return the assistant response."""
@@ -114,6 +117,8 @@ class ChatService:
 
         # Call OpenAI. On failure, ModelError/ModelTimeoutError propagate; the
         # already-committed user message stays, no assistant message is created.
+        if self._usage is not None:
+            self._usage.transcription_id = payload.transcription_id
         content = await self._llm.complete(context.messages)
 
         structured_blocks = extract_structured_blocks(content, payload.quick_command_type)
