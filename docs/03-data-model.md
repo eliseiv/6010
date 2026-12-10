@@ -39,6 +39,7 @@ erDiagram
 
 - **summaries** — отдельная сущность от transcriptions, т.к. ТЗ различает `transcription_id` и `summary_id`, и у транскрибации может быть несколько summary (например, исходная и сгенерированная командой `make_summary`). Для построения контекста по умолчанию используется последняя summary транскрибации, либо явно переданная `summary_id`.
 - **chat_messages** — единый тред на транскрибацию (v1): фильтр по `transcription_id`, упорядочивание по `created_at`/`id`. Один тред на транскрибацию — см. [Q-AICHAT-1](modules/ai-chat/99-open-questions.md).
+- **provider_usage**, **runtime_settings**, **crm_credentials** (миграция `0002_crm_admin`) — учёт стоимости вызовов OpenAI, переопределения настроек и зашифрованные ключи из CRM; описание — [crm-admin](modules/crm-admin/README.md). `provider_usage.transcription_id` — FK на `transcriptions` с `ON DELETE SET NULL`.
 - **role** — `user` | `assistant`. Системный prompt в БД не хранится (константа в коде).
 - **structured_blocks** — JSONB, заполняется только для assistant-сообщений списочных команд.
 - **PK** — UUID (генерация на стороне БД, `gen_random_uuid()`), чтобы id были непредсказуемыми и пригодными для внешних ссылок.

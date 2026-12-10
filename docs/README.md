@@ -26,6 +26,7 @@
 
 | Модуль | Статус | Документы |
 |---|---|---|
+| [crm-admin](modules/crm-admin/README.md) | Done | README (Broad CRM Admin API `/v1/admin`: настройки, ключ OpenAI, расход API) |
 | [ai-chat](modules/ai-chat/README.md) | Specified (не реализован) | overview, context, api-contracts, architecture, data-model, rbac, implementation-phases, open-questions |
 
 Примечание: проект состоит из единственного модуля `ai-chat` (он же весь сервис). Корневые документы и модульные частично пересекаются по содержанию; модульные документы — детализация контрактов, корневые — обзор. Источник истины по API/данным — модульные `02-api-contracts.md` и `04-data-model.md`, корневые `04-api.md` / `03-data-model.md` ссылаются на них.

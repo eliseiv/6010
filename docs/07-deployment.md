@@ -85,6 +85,8 @@ A-запись `velunoapp.shop` → `87.239.135.154` должна существ
 |---|---|---|---|
 | `API_KEY` | да | Ключ доступа к API | `change-me-32-bytes-random` |
 | `OPENAI_API_KEY` | да | Ключ OpenAI | `sk-...` |
+| `ADMIN_API_SECRET` | нет | Секрет `X-Admin-Key` для `/v1/admin` ([crm-admin](modules/crm-admin/README.md)). Пусто — весь `/v1/admin` отвечает `401` | (пусто) |
+| `CREDENTIALS_ENCRYPTION_KEY` | нет | Fernet-ключ шифрования ключей, записанных из CRM. Пусто — запись креденшлов недоступна (`503`), фича `credentials.write` не объявляется | (пусто) |
 | `OPENAI_MODEL` | нет | Модель OpenAI | `gpt-4o-mini` |
 | `OPENAI_TIMEOUT_SECONDS` | нет | Таймаут запроса к OpenAI | `60` |
 | `CONTEXT_TOKEN_BUDGET` | нет | Бюджет токенов контекста | `100000` |
