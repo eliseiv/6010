@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.security import require_admin_key
 from app.dependencies import SessionDep, SettingsDep
-from app.services import credentials, runtime_config
+from app.services import analytics_relay, credentials, runtime_config
 from app.services.provider_costs import CostPeriodError, daily_costs, parse_cost_period
 
 NO_USERS = "This service has no user accounts"
@@ -69,21 +69,26 @@ class CredentialPatch(_Strict):
     value: str | None = Field(...)
 
 
-def _features(settings: SettingsDep) -> list[str]:
+async def _features(request: Request, session: SessionDep, settings: SettingsDep) -> list[str]:
     # service_site: GET/PUT /v1/admin/site, PUT /v1/admin/site/settings and the public pages
     # /, /privacy, /terms, /support (admin API v1.12, app/routers/site.py).
     features = ["settings.write", "credentials.read", "service_site"]
     if credentials.encryption_configured(settings):
         features.append("credentials.write")
+    # ADR-258 §2: the CRM shows the relay as delivered only by this feature.
+    if await analytics_relay.advertised(session, settings, request.app.router.routes):
+        features.append("analytics_relay")
     return features
 
 
 @router.get("/capabilities")
-async def capabilities(settings: SettingsDep) -> dict[str, Any]:
+async def capabilities(
+    request: Request, session: SessionDep, settings: SettingsDep
+) -> dict[str, Any]:
     # Only what this instance really implements: the CRM gates its controls on this list.
     return {
         "contract_version": 1,
-        "features": _features(settings),
+        "features": await _features(request, session, settings),
         "limits": {},
         "cache_effective_after_seconds": 0,
     }

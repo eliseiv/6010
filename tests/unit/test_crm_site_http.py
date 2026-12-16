@@ -50,6 +50,10 @@ class _NoDb:
     async def commit(self) -> None:
         return None
 
+    async def scalar(self, *_args: Any) -> None:
+        # Capabilities read the analytics relay credentials: none are stored.
+        return None
+
 
 @pytest.fixture
 def store(monkeypatch: pytest.MonkeyPatch) -> FakeStore:

@@ -8,7 +8,9 @@ Resolution order: CRM overlay ("" = explicitly disabled) -> environment.
 from __future__ import annotations
 
 import hashlib
+import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -25,6 +27,8 @@ from app.models.crm_credential import CrmCredential
 logger = get_logger(__name__)
 
 OPENAI_API_KEY = "openai.api_key"
+ANALYTICS_RELAY_TOKEN = "analytics.relay_token"
+ANALYTICS_RELAY_PATH = "analytics.relay_path"
 MAX_LENGTH = 4096
 FINGERPRINT_LENGTH = 12
 
@@ -41,13 +45,37 @@ class UnknownCredentialError(LookupError):
     """The credential id is not one this service uses."""
 
 
+# The relay path must not shadow a service route or fall under the reserved prefixes
+# (ADR-231 §2.3 path syntax without parameters, as in the service template).
+_RELAY_PATH = re.compile(r"(/[a-z0-9][a-z0-9_-]{0,47})+")
+_RELAY_PATH_MAX_LENGTH = 200
+_RESERVED_FIRST_SEGMENTS = frozenset({"health", "healthz", "ready", "metrics"})
+_RESERVED_PREFIXES = ("docs", "redoc", "openapi")
+
+
+def relay_path_error(value: str) -> str | None:
+    """Why ``value`` cannot be the analytics relay path, or ``None`` when it can."""
+    if len(value) > _RELAY_PATH_MAX_LENGTH or _RELAY_PATH.fullmatch(value) is None:
+        return "Expected an absolute path of lowercase segments: /word/word/word"
+    segments = value.split("/")[1:]
+    if (
+        segments[0] in _RESERVED_FIRST_SEGMENTS
+        or segments[0].startswith(_RESERVED_PREFIXES)
+        or segments[:2] == ["v1", "admin"]
+    ):
+        return "Path is reserved by the service"
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class CredentialSpec:
     credential_id: str
-    env_field: str
+    # None: the CRM is the only source, there is no `.env` fallback.
+    env_field: str | None
     label: str
     group: str
     description: str
+    value_error: Callable[[str], str | None] | None = None
 
 
 CREDENTIAL_SPECS: tuple[CredentialSpec, ...] = (
@@ -57,6 +85,22 @@ CREDENTIAL_SPECS: tuple[CredentialSpec, ...] = (
         label="Ключ OpenAI",
         group="OpenAI",
         description="Ключ, которым сервис вызывает Chat Completions для ответов чата.",
+    ),
+    # Product analytics relay (ADR-258 §2): both values are delivered by the CRM only.
+    CredentialSpec(
+        credential_id=ANALYTICS_RELAY_TOKEN,
+        env_field=None,
+        label="Ключ пересылки продуктовой аналитики",
+        group="Продуктовая аналитика",
+        description="Bearer-ключ relay, с которым бэкенд пересылает клиентские события в сервис.",
+    ),
+    CredentialSpec(
+        credential_id=ANALYTICS_RELAY_PATH,
+        env_field=None,
+        label="Путь пересылки продуктовой аналитики",
+        group="Продуктовая аналитика",
+        description="Путь, на который приложение шлёт события; генерирует CRM, значение неизменно.",
+        value_error=relay_path_error,
     ),
 )
 _SPEC_BY_ID = {spec.credential_id: spec for spec in CREDENTIAL_SPECS}
@@ -97,6 +141,8 @@ def _decrypt(settings: Settings, token: str) -> str:
 
 
 def _env(settings: Settings, spec: CredentialSpec) -> str:
+    if spec.env_field is None:
+        return ""
     value = getattr(settings, spec.env_field, "")
     return value if isinstance(value, str) else ""
 
@@ -141,11 +187,15 @@ async def describe(session: AsyncSession, settings: Settings) -> list[dict[str, 
     return [_item(settings, spec, rows.get(spec.credential_id)) for spec in CREDENTIAL_SPECS]
 
 
-def _validate(value: str) -> None:
+def _validate(spec: CredentialSpec, value: str) -> None:
     if len(value) > MAX_LENGTH:
         raise CredentialValueError(f"Value is longer than {MAX_LENGTH} characters")
     if any(ch.isspace() or unicodedata.category(ch).startswith("C") for ch in value):
         raise CredentialValueError("Value contains whitespace or control characters")
+    # "" switches the credential off and is never checked against its format.
+    error = spec.value_error(value) if value and spec.value_error is not None else None
+    if error is not None:
+        raise CredentialValueError(error)
 
 
 async def update(
@@ -161,7 +211,7 @@ async def update(
     if spec is None:
         raise UnknownCredentialError(credential_id)
     if value is not None:
-        _validate(value)
+        _validate(spec, value)
         if not encryption_configured(settings):
             raise CredentialUnavailableError("CREDENTIALS_ENCRYPTION_KEY is not configured")
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtext("crm-credentials"))))

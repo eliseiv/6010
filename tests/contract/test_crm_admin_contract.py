@@ -264,10 +264,16 @@ async def test_credentials(client, admin_headers) -> None:
     raw = await get(client, admin_headers, "/credentials")
     assert set(raw) == {"items"}
     items = crm_credentials.credential_items(raw)
-    assert [item["credential_id"] for item in items] == [credential_id]
+    # The analytics relay credentials (ADR-258) come from the CRM only: no `.env` fallback.
+    assert [item["credential_id"] for item in items] == [
+        credential_id,
+        "analytics.relay_token",
+        "analytics.relay_path",
+    ]
     for item in items:
         assert set(item) == transit | {"constraints"}
-        assert item["source"] == "env" and item["configured"] is True
+        expected = ("env", True) if item["credential_id"] == credential_id else ("unset", False)
+        assert (item["source"], item["configured"]) == expected
         crm_credential_item(item)
 
     # The CRM writes a value, then confirms it by fingerprint only.
