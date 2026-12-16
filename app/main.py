@@ -6,6 +6,9 @@ Maps domain errors and Pydantic validation errors to the API error contract
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -13,6 +16,7 @@ from fastapi.responses import JSONResponse
 from app.core.errors import DomainError
 from app.core.logging import configure_logging, get_logger
 from app.routers import admin, chat, health, site, transcriptions
+from app.services import analytics_relay
 
 logger = get_logger(__name__)
 
@@ -24,10 +28,16 @@ def _error_body(code: str, message: str, details: object | None = None) -> dict[
     return {"error": error}
 
 
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    await analytics_relay.close_client()
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     configure_logging()
-    app = FastAPI(title="AI-Chat over Transcriptions", version="0.1.0")
+    app = FastAPI(title="AI-Chat over Transcriptions", version="0.1.0", lifespan=_lifespan)
 
     app.include_router(health.router)
     app.include_router(transcriptions.router)
@@ -36,6 +46,8 @@ def create_app() -> FastAPI:
     app.include_router(site.admin_router)
     # Admin API v1.12: the service site at /, /privacy, /terms, /support.
     app.include_router(site.public_router)
+    # The analytics relay has no route of its own: its path is a CRM credential (ADR-258 §2).
+    app.router.default = analytics_relay.handler(app.router.not_found)
 
     @app.exception_handler(DomainError)
     async def _domain_error_handler(_: Request, exc: DomainError) -> JSONResponse:
