@@ -46,6 +46,7 @@ CRM_FEATURES = {
     "docs.basic_auth",
     "route_aliases",
     "legal_documents",
+    "service_site",
 }
 
 
@@ -75,8 +76,14 @@ async def test_capabilities(client, admin_headers) -> None:
     assert set(parsed.features) <= CRM_FEATURES
     assert len(parsed.features) == len(set(parsed.features))
     assert crm_credentials.features_of(raw) == frozenset(parsed.features)
-    # Only what exists: no catalogue, no tariffs, no per-user request history.
-    assert set(parsed.features) == {"settings.write", "credentials.read", "credentials.write"}
+    # Only what exists: no catalogue, no tariffs, no per-user request history, no v1.9 legal
+    # documents; the service site (admin API v1.12) is served.
+    assert set(parsed.features) == {
+        "settings.write",
+        "credentials.read",
+        "credentials.write",
+        "service_site",
+    }
 
 
 async def test_users_surface_is_honestly_empty(client, admin_headers) -> None:

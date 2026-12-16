@@ -18,7 +18,7 @@
 
 | Слой | Содержимое |
 |---|---|
-| Routers | HTTP endpoints (`/api/transcriptions`, `/api/chat/messages`, `/api/transcriptions/{id}/messages`, `/healthz` liveness, `/health` readiness) |
+| Routers | HTTP endpoints (`/api/transcriptions`, `/api/chat/messages`, `/api/transcriptions/{id}/messages`, `/healthz` liveness, `/health` readiness), admin API для CRM `/v1/admin`, страницы сайта сервиса `/`, `/privacy`, `/terms`, `/support` |
 | Schemas | Pydantic v2 модели request/response |
 | Services | Бизнес-логика: ingest, построение контекста (summary-first), обращение к OpenAI, сохранение истории |
 | Repositories | Доступ к БД через SQLAlchemy 2 (async) |

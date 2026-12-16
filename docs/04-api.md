@@ -5,7 +5,7 @@
 ## Базовый путь и аутентификация
 
 - Базовый префикс: `/api`.
-- Все endpoints требуют заголовок `X-API-Key: <API_KEY>`, **кроме** `GET /healthz` и `GET /health`.
+- Все endpoints `/api` требуют заголовок `X-API-Key: <API_KEY>`. Без ключа — `GET /healthz`, `GET /health` и страницы сайта сервиса `GET`/`HEAD` `/`, `/privacy`, `/terms`, `/support`. Admin API для CRM (`/v1/admin`, заголовок `X-Admin-Key`) — [crm-admin](modules/crm-admin/README.md).
 - Формат тел запроса/ответа: `application/json`. Контент ответов LLM — markdown внутри поля `content`.
 - Версионирование: без префикса версии в v1 (см. TD-003).
 

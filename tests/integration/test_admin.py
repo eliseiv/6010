@@ -36,6 +36,9 @@ ADMIN_PATHS = (
     ("PATCH", "/settings/openai_model"),
     ("PATCH", "/credentials/openai.api_key"),
     ("POST", "/products"),
+    ("GET", "/site"),
+    ("PUT", "/site"),
+    ("PUT", "/site/settings"),
 )
 
 

@@ -5,7 +5,8 @@
 - Единый сервисный ключ `API_KEY` из `.env`. Клиент передаёт его в заголовке `X-API-Key`.
 - Сравнение ключа — **constant-time** (`hmac.compare_digest` или `secrets.compare_digest`), чтобы исключить timing-атаки.
 - Нет многопользовательской модели / RBAC между пользователями в v1 (см. [06-rbac.md модуля](modules/ai-chat/06-rbac.md)).
-- `GET /healthz` (liveness) и `GET /health` (readiness) — единственные публичные endpoints без ключа (для healthcheck контейнера/Traefik/мониторинга, см. [07-deployment.md](07-deployment.md)). Они не раскрывают чувствительной информации (`{"status":"ok"|"degraded"}`).
+- `GET /healthz` (liveness) и `GET /health` (readiness) — публичные endpoints без ключа (для healthcheck контейнера/Traefik/мониторинга, см. [07-deployment.md](07-deployment.md)). Они не раскрывают чувствительной информации (`{"status":"ok"|"degraded"}`).
+- Страницы сайта сервиса (`GET`/`HEAD` `/`, `/privacy`, `/terms`, `/support`) — публичные: отдают только опубликованный из CRM текст, каждое значение экранировано, Markdown без HTML, без JavaScript, со строгим CSP ([crm-admin](modules/crm-admin/README.md#сайт-сервиса-v112)).
 
 Обоснование выбора API-key (вместо JWT/OAuth) — [ADR-003](adr/ADR-003-auth-api-key.md).
 

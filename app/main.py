@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.errors import DomainError
 from app.core.logging import configure_logging, get_logger
-from app.routers import admin, chat, health, transcriptions
+from app.routers import admin, chat, health, site, transcriptions
 
 logger = get_logger(__name__)
 
@@ -33,6 +33,9 @@ def create_app() -> FastAPI:
     app.include_router(transcriptions.router)
     app.include_router(chat.router)
     app.include_router(admin.router)
+    app.include_router(site.admin_router)
+    # Admin API v1.12: the service site at /, /privacy, /terms, /support.
+    app.include_router(site.public_router)
 
     @app.exception_handler(DomainError)
     async def _domain_error_handler(_: Request, exc: DomainError) -> JSONResponse:

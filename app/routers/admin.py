@@ -70,7 +70,9 @@ class CredentialPatch(_Strict):
 
 
 def _features(settings: SettingsDep) -> list[str]:
-    features = ["settings.write", "credentials.read"]
+    # service_site: GET/PUT /v1/admin/site, PUT /v1/admin/site/settings and the public pages
+    # /, /privacy, /terms, /support (admin API v1.12, app/routers/site.py).
+    features = ["settings.write", "credentials.read", "service_site"]
     if credentials.encryption_configured(settings):
         features.append("credentials.write")
     return features

@@ -21,6 +21,8 @@ dependencies = [
     "tiktoken>=0.8,<0.9",
     "lingua-language-detector>=2.0,<3.0",
     "python-dotenv>=1.0,<2.0",
+    # Service site from CRM (admin API v1.12): CommonMark parser with raw HTML switched off.
+    "markdown-it-py>=3.0,<4",
 ]
 
 [project.optional-dependencies]

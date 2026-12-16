@@ -2,7 +2,7 @@
 
 Broad CRM Admin API сервиса: префикс `/v1/admin`, заголовок `X-Admin-Key` (env `ADMIN_API_SECRET`, сравнение за постоянное время; пустой секрет — все запросы `401`). Ошибки — `{"detail": "<строка>"}`, а не конверт публичного API. Все ответы — `Cache-Control: no-store`. Контракт закреплён на снимке схем CRM `5d0cf97b` (`tests/contract/crm_schemas/`).
 
-Код: `app/routers/admin.py`, `app/services/{provider_costs,runtime_config,credentials}.py`, миграция `0002_crm_admin`.
+Код: `app/routers/admin.py`, `app/services/{provider_costs,runtime_config,credentials}.py`, миграция `0002_crm_admin`; сайт сервиса — `app/routers/site.py`, `app/services/{site,site_render}.py`, `app/models/site.py`, миграция `0003_crm_site`.
 
 ## Чего в сервисе нет
 
@@ -12,7 +12,7 @@ Broad CRM Admin API сервиса: префикс `/v1/admin`, заголово
 
 | Путь | Ответ |
 |---|---|
-| `GET /capabilities` | `features`: `settings.write`, `credentials.read`, `credentials.write` (последняя — только при заданном `CREDENTIALS_ENCRYPTION_KEY`); `limits: {}` |
+| `GET /capabilities` | `features`: `settings.write`, `credentials.read`, `service_site`, `credentials.write` (последняя — только при заданном `CREDENTIALS_ENCRYPTION_KEY`); `limits: {}` |
 | `GET /users` | `{"total": 0, "items": []}` |
 | `GET /stats` | `users_total`, `paid_users`, `payments_sum_usd` = 0 |
 | `GET /users/{id}`, `/payments`, `/requests`; `POST /users/{id}/tokens`, `/subscription` | `404` |
@@ -21,6 +21,7 @@ Broad CRM Admin API сервиса: префикс `/v1/admin`, заголово
 | `GET /settings`, `PATCH /settings/{setting_id}` | см. «Настройки» |
 | `GET /credentials`, `PATCH /credentials/{credential_id}` | см. «Креденшлы» |
 | `GET /costs/daily` | см. «Расход API» |
+| `GET /site`, `PUT /site`, `PUT /site/settings` | см. «Сайт сервиса» |
 
 ## Настройки
 
@@ -63,3 +64,12 @@ Broad CRM Admin API сервиса: префикс `/v1/admin`, заголово
 Датированный снапшот оценивается по цене алиаса, кроме `gpt-4o-2024-05-13` (цена отличалась, не опубликована — `NULL`).
 
 `GET /costs/daily?date_from&date_to&limit&offset` → `{total, items: [{date, provider, spend_usd, requests, tokens}]}`: даты обязательны, UTC, включительно, не более 92 дней (иначе `400`); порядок `date ASC, provider ASC`; `limit` 1–1000. Сумма дня, в которой хотя бы одна строка не измерена, — `null`; дня без вызовов в ответе нет (измеренный ноль).
+
+## Сайт сервиса (v1.12)
+
+Контракт — ADR-252 §12 репозитория broad-crm (admin API v1.12, фича `service_site`); здесь — только особенности сервиса.
+
+- `PUT /v1/admin/site` — полная атомарная замена сайта, тело до 4 МиБ (`site.BODY_LIMIT`, считается и у тела без `Content-Length`), больше — `413`; нарушение проверок контракта — `422`. `PUT /v1/admin/site/settings` — смена `app_name` и `support_email`; общего предела тела у сервиса нет, поэтому действует тот же предел 4 МиБ; до первого `PUT /site` — `409`. `GET /v1/admin/site` — ревизия, настройки и отпечатки страниц.
+- Публичные страницы без ключа: `GET`/`HEAD` `/`, `/privacy`, `/terms`, `/support` — HTML по встроенному шаблону с заголовками контракта (`X-Site-Sha256`, `X-Site-Revision`, `Cache-Control: public, max-age=300`, CSP). Юридических документов v1.9 (`legal_documents`) в сервисе не было, поэтому до первого `PUT /site` все четыре пути — `404`.
+- Канонического домена в настройках нет: `public_url` строится по хосту запроса, ссылки `hreflang` — относительные.
+- Хранение — `crm_site` (одна строка: настройки, языки, `revision`) и `crm_site_pages` (страница × язык: `title`, `effective_date`, `content`, `sha256`), миграция `0003_crm_site`; откат миграции удаляет опубликованный сайт. Журнал изменений — строки лога `crm_site_updated` и `crm_site_settings_updated` с ревизиями и отпечатками, без текстов.

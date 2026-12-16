@@ -79,7 +79,8 @@ async def engine() -> AsyncGenerator:
         await conn.execute(
             text(
                 "TRUNCATE chat_messages, summaries, transcriptions, provider_usage, "
-                "runtime_settings, crm_credentials RESTART IDENTITY CASCADE"
+                "runtime_settings, crm_credentials, crm_site, crm_site_pages "
+                "RESTART IDENTITY CASCADE"
             )
         )
     yield eng

@@ -21,6 +21,7 @@
 | `tiktoken` | `>=0.8,<0.9` | Оценка токенов |
 | `lingua-language-detector` | `>=2.0,<3.0` | Серверная детекция языка `message` для language-mirroring ([ADR-008](adr/ADR-008-deterministic-language-mirroring.md)) |
 | `python-dotenv` | `>=1.0,<2.0` | Поддержка `.env` (через pydantic-settings) |
+| `markdown-it-py` | `>=3.0,<4` | CommonMark без HTML для страниц сайта сервиса (admin API v1.12) |
 
 ## Dev / тест зависимости
 
